@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Благотворительность — Хамам</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="logo-section">
+                <img src="images/logo.jpg" alt="Логотип Хамама" class="logo">
+                <h1>ХАМАМ™</h1>
+            </div>
+            <nav>
+                <a href="index.html">Главная</a>
+                <a href="history.html">История</a>
+                <a href="members.html">Участники</a>
+                <a href="anketa.html">Анкета</a>
+                <a href="donate.html" class="active">Поддержать</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="donate-hero">
+            <h2>Поддержите игровой сервер Хамама</h2>
+            <p class="donate-subtitle">Помогите нам создать общий игровой мир для всех участников группы</p>
+        </section>
+
+        <section class="donate-info">
+            <h3>Зачем нужны средства?</h3>
+            <div class="donate-reasons">
+                <div class="reason-card">
+                    <span class="reason-icon">🎮</span>
+                    <h4>Аренда сервера</h4>
+                    <p>Стабильный сервер для комфортной игры всех участников группы</p>
+                </div>
+                <div class="reason-card">
+                    <span class="reason-icon">⚡</span>
+                    <h4>Производительность</h4>
+                    <p>Мощное железо для игры без лагов и задержек</p>
+                </div>
+                <div class="reason-card">
+                    <span class="reason-icon">🔒</span>
+                    <h4>Безопасность</h4>
+                    <p>Защита от DDoS-атак и регулярные бэкапы</p>
+                </div>
+                <div class="reason-card">
+                    <span class="reason-icon">🌐</span>
+                    <h4>Доступность 24/7</h4>
+                    <p>Сервер работает круглосуточно для вашего удобства</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="donate-methods">
+            <h3>Способы поддержки</h3>
+            <div class="payment-card">
+                <div class="payment-header">
+                    <img src="https://alfabank.ru/static/alfabank-logo.svg" alt="Альфа-Банк" class="bank-logo" onerror="this.style.display='none'">
+                    <h4>Перевод на карту Альфа-Банка</h4>
+                </div>
+                <div class="payment-details">
+                    <div class="phone-number">
+                        <label>Номер телефона:</label>
+                        <div class="copy-field">
+                            <span id="phone-display">+7 917 846 21 88</span>
+                            <button onclick="copyPhone()" class="copy-btn" title="Скопировать">📋</button>
+                        </div>
+                    </div>
+                    <p class="payment-note">💡 Вы можете отправить любую сумму, которая вам по силам</p>
+                </div>
+            </div>
+
+            <div class="donate-thanks">
+                <h4>Спасибо за вашу поддержку! 🙏</h4>
+                <p>Каждый взнос помогает нам создавать лучшие условия для совместной игры</p>
+            </div>
+        </section>
+
+        <section class="donate-faq">
+            <h3>Часто задаваемые вопросы</h3>
+            <div class="faq-list">
+                <div class="faq-item">
+                    <h4>Куда пойдут деньги?</h4>
+                    <p>Все средства идут на оплату игрового сервера для участников группы Хамам.</p>
+                </div>
+                <div class="faq-item">
+                    <h4>Есть ли минимальная сумма?</h4>
+                    <p>Нет, вы можете отправить любую сумму, которую считаете подходящей.</p>
+                </div>
+                <div class="faq-item">
+                    <h4>Как я узнаю, что деньги дошли?</h4>
+                    <p>После перевода вы можете написать в группу, и мы подтвердим получение.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <div class="footer-logo">
+                <img src="images/logo.jpg" alt="Логотип Хамама">
+                <p>© 2026 Хамам™. Все права как бы защищены.</p>
+            </div>
+            <div class="footer-links">
+                <a href="history.html">История</a>
+                <a href="members.html">Участники</a>
+                <a href="anketa.html">Анкета</a>
+                <a href="donate.html">Поддержать</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        function copyPhone() {
+            const phone = '+79178462188';
+            navigator.clipboard.writeText(phone).then(function() {
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = '✓';
+                btn.style.color = '#4CAF50';
+                setTimeout(function() {
+                    btn.textContent = originalText;
+                    btn.style.color = '';
+                }, 2000);
+            }).catch(function(err) {
+                alert('Номер телефона: +7 917 846 21 88');
+            });
+        }
+    </script>
+
+    <style>
+        .donate-hero {
+            text-align: center;
+            padding: 3rem 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 12px;
+            margin-bottom: 3rem;
+        }
+
+        .donate-subtitle {
+            font-size: 1.2rem;
+            margin-top: 1rem;
+            opacity: 0.95;
+        }
+
+        .donate-reasons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+
+        .reason-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .reason-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .reason-icon {
+            font-size: 3rem;
+            display: block;
+            margin-bottom: 1rem;
+        }
+
+        .reason-card h4 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        .payment-card {
+            background: white;
+            border: 2px solid #667eea;
+            border-radius: 12px;
+            padding: 2rem;
+            margin: 2rem 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .payment-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .bank-logo {
+            height: 40px;
+            width: auto;
+        }
+
+        .payment-header h4 {
+            color: #333;
+            margin: 0;
+        }
+
+        .payment-details {
+            margin-top: 1.5rem;
+        }
+
+        .phone-number {
+            margin-bottom: 1.5rem;
+        }
+
+        .phone-number label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #555;
+        }
+
+        .copy-field {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+
+        #phone-display {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #667eea;
+            flex: 1;
+        }
+
+        .copy-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+        }
+
+        .copy-btn:hover {
+            background: #5568d3;
+            transform: scale(1.05);
+        }
+
+        .payment-note {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-top: 1rem;
+        }
+
+        .donate-thanks {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            border-radius: 12px;
+            text-align: center;
+            margin: 2rem 0;
+        }
+
+        .donate-thanks h4 {
+            margin-bottom: 0.5rem;
+        }
+
+        .donate-faq {
+            margin: 3rem 0;
+        }
+
+        .faq-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .faq-item {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .faq-item h4 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        .faq-item p {
+            margin: 0;
+            color: #555;
+        }
+
+        @media (max-width: 768px) {
+            .donate-reasons {
+                grid-template-columns: 1fr;
+            }
+
+            .copy-field {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            #phone-display {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</body>
+</html>
