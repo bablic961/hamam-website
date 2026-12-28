@@ -84,8 +84,7 @@
         user: null, // { username, userKey }
         vote: null, // { choices, updatedAt }
         totalVoters: 0,
-        results: null, // { totalVoters, nominations: [{ id, counts }] }
-        showingResults: false,
+        editingVote: false,
         timerId: null
     };
 
@@ -102,13 +101,11 @@
         els.closedBanner = document.getElementById('closed-banner');
         els.ownerExportBox = document.getElementById('owner-export-box');
         els.downloadTxtBtn = document.getElementById('download-txt-btn');
-        els.resultsDownloadTxtBtn = document.getElementById('results-download-txt-btn');
 
         els.userPanel = document.getElementById('user-panel');
         els.userInitial = document.getElementById('user-initial');
         els.currentUsername = document.getElementById('current-username');
         els.userVoteStatus = document.getElementById('user-vote-status');
-        els.toggleResultsBtn = document.getElementById('toggle-results-btn');
         els.logoutBtn = document.getElementById('logout-btn');
 
         els.authSection = document.getElementById('auth-section');
@@ -127,9 +124,7 @@
         els.voteAlert = document.getElementById('vote-alert');
         els.resetBallotBtn = document.getElementById('reset-ballot-btn');
 
-        els.resultsSection = document.getElementById('results-section');
-        els.resultsSubtitle = document.getElementById('results-subtitle');
-        els.resultsContainer = document.getElementById('results-container');
+        els.submittedSection = document.getElementById('vote-submitted-section');
         els.backToVoteBtn = document.getElementById('back-to-vote-btn');
 
         bindEvents();
@@ -153,21 +148,14 @@
         els.votingForm.addEventListener('submit', handleVoteSubmit);
         els.resetBallotBtn.addEventListener('click', handleResetBallot);
 
-        els.toggleResultsBtn.addEventListener('click', function () {
-            if (state.closed) return;
-            state.showingResults = !state.showingResults;
-            refreshUI();
-        });
-
         els.backToVoteBtn.addEventListener('click', function () {
             if (state.closed) return;
-            state.showingResults = false;
+            state.editingVote = true;
             refreshUI();
             window.scrollTo({ top: els.votingSection.offsetTop - 90, behavior: 'smooth' });
         });
 
         els.downloadTxtBtn.addEventListener('click', handleDownloadTxt);
-        els.resultsDownloadTxtBtn.addEventListener('click', handleDownloadTxt);
     }
 
     function nowMs() {
@@ -184,7 +172,7 @@
             els.countdownLabel.textContent = 'Статус:';
             els.countdownTimer.textContent = 'ЗАВЕРШЕНО';
             if (!wasClosed) {
-                state.showingResults = true;
+                state.editingVote = false;
                 if (state.mode === 'cloud') {
                     loadInitialState().then(refreshUI);
                 } else {
@@ -232,7 +220,6 @@
     }
 
     async function loadInitialState() {
-        // Проверяем, подключён ли серверный API на Vercel
         try {
             const result = await apiFetch('/api/swinline/me');
             if (result.res.ok && result.data && result.data.mode === 'cloud') {
@@ -245,17 +232,13 @@
                 state.user = result.data.user || null;
                 state.vote = result.data.vote || null;
                 state.totalVoters = result.data.totalVoters || 0;
-                state.results = result.data.results || null;
-                if (state.closed || state.vote) {
-                    state.showingResults = true;
-                }
+                state.editingVote = false;
                 return;
             }
         } catch (err) {
-            // API недоступен (например, локальный файл или ещё не подключено хранилище)
+            // fallback below
         }
 
-        // Резервный локальный режим
         state.mode = 'local';
         state.closed = nowMs() >= state.deadlineMs;
         syncFromLocalStorage();
@@ -282,24 +265,6 @@
         return readJSON(STORAGE_KEYS.votes, {});
     }
 
-    function buildLocalResults(votesMap) {
-        const entries = Object.values(votesMap);
-        return {
-            totalVoters: entries.length,
-            nominations: NOMINATIONS.map(function (nom) {
-                const counts = {};
-                nom.nominees.forEach(function (n) { counts[n] = 0; });
-                entries.forEach(function (entry) {
-                    const choice = entry.choices && entry.choices[nom.id];
-                    if (choice && Object.prototype.hasOwnProperty.call(counts, choice)) {
-                        counts[choice]++;
-                    }
-                });
-                return { id: nom.id, title: nom.title, description: nom.description, counts: counts };
-            })
-        };
-    }
-
     function syncFromLocalStorage() {
         const users = getLocalUsers();
         const votes = getLocalVotes();
@@ -311,11 +276,8 @@
             state.user = null;
             state.vote = null;
         }
-        state.results = buildLocalResults(votes);
-        state.totalVoters = state.results.totalVoters;
-        if (state.closed || state.vote) {
-            state.showingResults = true;
-        }
+        state.totalVoters = Object.keys(votes).length;
+        state.editingVote = false;
     }
 
     async function hashPasswordLocal(password) {
@@ -399,7 +361,6 @@
                 }
                 els.registerForm.reset();
                 await loadInitialState();
-                state.showingResults = state.closed;
                 refreshUI();
             } catch (err) {
                 showAuthError('Не удалось связаться с сервером.');
@@ -422,7 +383,6 @@
         writeJSON(STORAGE_KEYS.users, users);
         localStorage.setItem(STORAGE_KEYS.currentUser, key);
         els.registerForm.reset();
-        state.showingResults = state.closed;
         syncFromLocalStorage();
         refreshUI();
     }
@@ -446,7 +406,6 @@
                 }
                 els.loginForm.reset();
                 await loadInitialState();
-                state.showingResults = state.closed || Boolean(state.vote);
                 refreshUI();
             } catch (err) {
                 showAuthError('Не удалось связаться с сервером.');
@@ -468,7 +427,6 @@
         localStorage.setItem(STORAGE_KEYS.currentUser, key);
         els.loginForm.reset();
         syncFromLocalStorage();
-        state.showingResults = state.closed || Boolean(state.vote);
         refreshUI();
     }
 
@@ -484,7 +442,7 @@
         }
         state.user = null;
         state.vote = null;
-        state.showingResults = state.closed;
+        state.editingVote = false;
         clearAuthMessages();
         showAuthSuccess('Вы вышли из аккаунта.');
         refreshUI();
@@ -623,11 +581,7 @@
 
     async function handleVoteSubmit(e) {
         e.preventDefault();
-        if (state.closed) {
-            refreshUI();
-            return;
-        }
-        if (!state.user) {
+        if (state.closed || !state.user) {
             refreshUI();
             return;
         }
@@ -667,7 +621,6 @@
                 }
                 state.vote = resObj.data.vote;
                 state.totalVoters = resObj.data.totalVoters;
-                state.results = resObj.data.results;
             } catch (err) {
                 els.voteAlert.textContent = 'Не удалось отправить голос. Проверьте соединение.';
                 els.voteAlert.classList.remove('hidden');
@@ -683,9 +636,9 @@
             syncFromLocalStorage();
         }
 
-        state.showingResults = true;
+        state.editingVote = false;
         refreshUI();
-        window.scrollTo({ top: els.resultsSection.offsetTop - 90, behavior: 'smooth' });
+        window.scrollTo({ top: els.submittedSection.offsetTop - 90, behavior: 'smooth' });
     }
 
     function canCurrentUserDownloadReport() {
@@ -768,87 +721,6 @@
         URL.revokeObjectURL(url);
     }
 
-    function renderResults() {
-        const results = state.results || { totalVoters: 0, nominations: [] };
-        const totalVoters = results.totalVoters || 0;
-        const userChoices = (state.vote && state.vote.choices) || {};
-        const modeText = state.mode === 'cloud'
-            ? 'Общие итоги со всех устройств.'
-            : 'Локальные итоги этого браузера (для общего голосования подключите Redis/KV в Vercel).';
-
-        els.resultsSubtitle.textContent = 'Проголосовало аккаунтов: ' + totalVoters + '. ' + modeText;
-        els.resultsContainer.innerHTML = '';
-
-        NOMINATIONS.forEach(function (nom, idx) {
-            const nomResult = (results.nominations || []).find(function (r) { return r.id === nom.id; });
-            const counts = {};
-            nom.nominees.forEach(function (n) {
-                counts[n] = (nomResult && nomResult.counts && nomResult.counts[n]) || 0;
-            });
-
-            const maxVotes = Math.max.apply(null, Object.values(counts).concat([0]));
-            const sortedNominees = nom.nominees.slice().sort(function (a, b) {
-                return counts[b] - counts[a];
-            });
-
-            const card = document.createElement('div');
-            card.className = 'result-card';
-
-            const title = document.createElement('h4');
-            title.textContent = (idx + 1) + '. ' + nom.title;
-            card.appendChild(title);
-
-            if (nom.description) {
-                const desc = document.createElement('p');
-                desc.className = 'result-desc';
-                desc.textContent = nom.description;
-                card.appendChild(desc);
-            }
-
-            sortedNominees.forEach(function (nominee) {
-                const count = counts[nominee];
-                const percent = totalVoters > 0 ? Math.round((count / totalVoters) * 100) : 0;
-
-                const row = document.createElement('div');
-                row.className = 'result-row' + (maxVotes > 0 && count === maxVotes ? ' leader' : '');
-
-                const top = document.createElement('div');
-                top.className = 'result-row-top';
-
-                const labelSpan = document.createElement('span');
-                labelSpan.className = 'result-nominee-label';
-                labelSpan.textContent = nominee;
-
-                if (userChoices[nom.id] === nominee) {
-                    const pill = document.createElement('span');
-                    pill.className = 'your-vote-pill';
-                    pill.textContent = 'Ваш выбор';
-                    labelSpan.appendChild(pill);
-                }
-
-                const statSpan = document.createElement('span');
-                statSpan.textContent = count + ' (' + percent + '%)';
-
-                top.appendChild(labelSpan);
-                top.appendChild(statSpan);
-
-                const track = document.createElement('div');
-                track.className = 'result-bar-track';
-
-                const fill = document.createElement('div');
-                fill.className = 'result-bar-fill';
-                fill.style.width = percent + '%';
-
-                track.appendChild(fill);
-                row.appendChild(top);
-                row.appendChild(track);
-                card.appendChild(row);
-            });
-
-            els.resultsContainer.appendChild(card);
-        });
-    }
-
     function refreshUI() {
         els.votersBadge.textContent = '👥 Проголосовало: ' + state.totalVoters;
         els.storageBadge.textContent = state.mode === 'cloud'
@@ -856,25 +728,18 @@
             : '💾 Локальный режим';
 
         els.authNote.innerHTML = state.mode === 'cloud'
-            ? 'Чтобы проголосовать в премии <strong>Swinline Klei 2026</strong>, создайте аккаунт или войдите. Голоса сохраняются на сервере и общие для всех устройств.'
-            : 'Чтобы проголосовать в премии <strong>Swinline Klei 2026</strong>, создайте аккаунт или войдите. Сейчас активен локальный режим: для общего голосования подключите Redis/KV в Vercel Storage.';
+            ? 'Чтобы проголосовать в премии <strong>Swinline Klei 2026</strong>, создайте аккаунт или войдите. Голоса сохраняются на сервере. Результаты скрыты и после окончания будут доступны только <strong>Losok_Shirokiy</strong> в TXT-файле.'
+            : 'Чтобы проголосовать в премии <strong>Swinline Klei 2026</strong>, создайте аккаунт или войдите. Сейчас активен локальный режим.';
 
         const showExport = canCurrentUserDownloadReport();
         els.closedBanner.classList.toggle('hidden', !state.closed);
         els.ownerExportBox.classList.toggle('hidden', !showExport);
-        els.resultsDownloadTxtBtn.classList.toggle('hidden', !showExport);
 
         if (!state.user) {
             els.userPanel.classList.add('hidden');
             els.votingSection.classList.add('hidden');
+            els.submittedSection.classList.add('hidden');
             els.authSection.classList.remove('hidden');
-            if (state.closed && state.results) {
-                els.resultsSection.classList.remove('hidden');
-                els.backToVoteBtn.classList.add('hidden');
-                renderResults();
-            } else {
-                els.resultsSection.classList.add('hidden');
-            }
             return;
         }
 
@@ -893,16 +758,14 @@
             els.userVoteStatus.classList.remove('voted');
         }
 
-        els.toggleResultsBtn.classList.toggle('hidden', state.closed);
-        els.backToVoteBtn.classList.toggle('hidden', state.closed);
-        els.toggleResultsBtn.textContent = state.showingResults ? 'К бюллетеню' : 'Результаты';
-
-        if (state.closed || state.showingResults) {
+        if (state.closed) {
             els.votingSection.classList.add('hidden');
-            els.resultsSection.classList.remove('hidden');
-            renderResults();
+            els.submittedSection.classList.add('hidden');
+        } else if (state.vote && !state.editingVote) {
+            els.votingSection.classList.add('hidden');
+            els.submittedSection.classList.remove('hidden');
         } else {
-            els.resultsSection.classList.add('hidden');
+            els.submittedSection.classList.add('hidden');
             els.votingSection.classList.remove('hidden');
             restoreBallot();
         }

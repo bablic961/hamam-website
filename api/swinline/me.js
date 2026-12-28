@@ -7,9 +7,9 @@ const {
     REPORT_OWNER_KEY,
     isCloudConfigured,
     getSessionUser,
-    hgetallJSON,
+    hlen,
+    hgetJSON,
     isVotingClosed,
-    buildResultsSummary,
     sendJSON
 } = require('../_lib/store');
 
@@ -25,8 +25,7 @@ module.exports = async function handler(req, res) {
         const now = Date.now();
         const closed = isVotingClosed(now);
         const session = await getSessionUser(req);
-        const votesMap = await hgetallJSON(KEYS.votes);
-        const results = buildResultsSummary(votesMap);
+        const totalVoters = await hlen(KEYS.votes);
 
         if (!session) {
             return sendJSON(res, 200, {
@@ -38,12 +37,11 @@ module.exports = async function handler(req, res) {
                 serverTimeMs: now,
                 closed: closed,
                 canDownloadReport: false,
-                totalVoters: results.totalVoters,
-                results: closed ? results : null
+                totalVoters: totalVoters
             });
         }
 
-        const userVote = votesMap[session.userKey] || null;
+        const userVote = await hgetJSON(KEYS.votes, session.userKey);
         return sendJSON(res, 200, {
             mode: 'cloud',
             user: {
@@ -56,8 +54,7 @@ module.exports = async function handler(req, res) {
             serverTimeMs: now,
             closed: closed,
             canDownloadReport: closed && session.userKey === REPORT_OWNER_KEY,
-            totalVoters: results.totalVoters,
-            results: results
+            totalVoters: totalVoters
         });
     } catch (err) {
         return sendJSON(res, 500, { error: 'Ошибка сервера: ' + err.message });

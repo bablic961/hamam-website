@@ -6,9 +6,8 @@ const {
     isCloudConfigured,
     getSessionUser,
     hsetJSON,
-    hgetallJSON,
+    hlen,
     isVotingClosed,
-    buildResultsSummary,
     parseBody,
     sendJSON
 } = require('../_lib/store');
@@ -52,14 +51,12 @@ module.exports = async function handler(req, res) {
         };
 
         await hsetJSON(KEYS.votes, session.userKey, voteRecord);
-        const votesMap = await hgetallJSON(KEYS.votes);
-        const results = buildResultsSummary(votesMap);
+        const totalVoters = await hlen(KEYS.votes);
 
         return sendJSON(res, 200, {
             ok: true,
             vote: voteRecord,
-            totalVoters: results.totalVoters,
-            results: results
+            totalVoters: totalVoters
         });
     } catch (err) {
         return sendJSON(res, 500, { error: 'Ошибка сохранения голоса: ' + err.message });
