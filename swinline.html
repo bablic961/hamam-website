@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swinline Klei 2026 — Голосование | Хамам</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/swinline.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="logo-section">
+                <img src="images/logo.jpg" alt="Логотип Хамама" class="logo">
+                <h1>ХАМАМ™</h1>
+            </div>
+            <nav>
+                <a href="index.html">Главная</a>
+                <a href="history.html">История</a>
+                <a href="members.html">Участники</a>
+                <a href="swinline.html" class="active">Голосование</a>
+                <a href="anketa.html">Анкета</a>
+                <a href="donate.html">Поддержать</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="swinline-hero">
+            <div class="award-badge">ПРЕМИЯ ГОДА</div>
+            <h2>Swinline Klei 2026</h2>
+            <p class="tagline">Официальное голосование сообщества «Хамам» по итогам 2026 года</p>
+            <div class="swinline-meta">
+                <span>🗳️ 8 номинаций</span>
+                <span>🔐 Нужна регистрация</span>
+                <span id="voters-count-badge">👥 Проголосовало: 0</span>
+            </div>
+        </section>
+
+        <!-- Панель авторизованного пользователя -->
+        <section id="user-panel" class="user-panel hidden">
+            <div class="user-info">
+                <span class="user-avatar-dot" id="user-initial">?</span>
+                <div>
+                    <div class="user-greeting">Вы вошли как <strong id="current-username"></strong></div>
+                    <div class="user-status" id="user-vote-status">Вы ещё не отправили свой голос</div>
+                </div>
+            </div>
+            <div class="user-actions">
+                <button type="button" id="toggle-results-btn" class="btn btn-outline">Результаты</button>
+                <button type="button" id="logout-btn" class="btn btn-secondary">Выйти</button>
+            </div>
+        </section>
+
+        <!-- Блок регистрации и входа -->
+        <section id="auth-section" class="auth-section">
+            <h3>Войдите или зарегистрируйтесь для голосования</h3>
+            <p class="auth-note">
+                Чтобы проголосовать в премии <strong>Swinline Klei 2026</strong>, нужно создать аккаунт на сайте или войти в уже существующий.
+                Данные аккаунтов и голосов сохраняются локально в этом браузере.
+            </p>
+
+            <div class="auth-tabs" role="tablist">
+                <button type="button" class="auth-tab active" data-tab="register" role="tab" aria-selected="true">Регистрация</button>
+                <button type="button" class="auth-tab" data-tab="login" role="tab" aria-selected="false">Вход</button>
+            </div>
+
+            <div id="auth-error" class="auth-message error hidden" role="alert"></div>
+            <div id="auth-success" class="auth-message success hidden" role="status"></div>
+
+            <form id="register-form" class="auth-form">
+                <div class="form-group">
+                    <label for="reg-username">Никнейм / логин *</label>
+                    <input type="text" id="reg-username" required minlength="2" maxlength="32" autocomplete="username" placeholder="Например: Losok_Shirokiy">
+                </div>
+                <div class="form-group">
+                    <label for="reg-email">Email или Discord (необязательно)</label>
+                    <input type="text" id="reg-email" maxlength="64" autocomplete="email" placeholder="example@mail.ru или @username">
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">Пароль *</label>
+                    <input type="password" id="reg-password" required minlength="4" autocomplete="new-password" placeholder="Минимум 4 символа">
+                </div>
+                <div class="form-group">
+                    <label for="reg-password-confirm">Повторите пароль *</label>
+                    <input type="password" id="reg-password-confirm" required minlength="4" autocomplete="new-password" placeholder="Повторите пароль">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn">Зарегистрироваться и голосовать</button>
+                </div>
+            </form>
+
+            <form id="login-form" class="auth-form hidden">
+                <div class="form-group">
+                    <label for="login-username">Никнейм / логин *</label>
+                    <input type="text" id="login-username" required autocomplete="username" placeholder="Введите ваш логин">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Пароль *</label>
+                    <input type="password" id="login-password" required autocomplete="current-password" placeholder="Введите пароль">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn">Войти</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Блок голосования -->
+        <section id="voting-section" class="hidden">
+            <div class="voting-header">
+                <h3>Бюллетень голосования</h3>
+                <p>Выберите по одному номинанту в каждой из 8 категорий.</p>
+            </div>
+
+            <div class="progress-wrapper">
+                <div class="progress-labels">
+                    <span>Прогресс голосования</span>
+                    <span id="progress-text">0 из 8</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div id="vote-alert" class="auth-message error hidden" role="alert"></div>
+
+            <form id="voting-form">
+                <div id="nominations-container" class="nominations-list"></div>
+
+                <div class="voting-submit-bar">
+                    <button type="submit" class="btn btn-submit-vote">Отправить голос</button>
+                    <button type="button" id="reset-ballot-btn" class="btn btn-secondary">Сбросить выбор</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Блок результатов -->
+        <section id="results-section" class="hidden">
+            <div class="results-header">
+                <h3>Результаты голосования Swinline Klei 2026</h3>
+                <p id="results-subtitle">Текущие итоги по голосам, сохранённым на этом устройстве.</p>
+            </div>
+
+            <div id="results-container" class="results-list"></div>
+
+            <div class="voting-submit-bar">
+                <button type="button" id="back-to-vote-btn" class="btn">Изменить свой голос</button>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <div class="footer-logo">
+                <img src="images/logo.jpg" alt="Логотип Хамама">
+                <p>© 2026 Хамам™. Все права как бы защищены.</p>
+            </div>
+            <div class="footer-links">
+                <a href="index.html">Главная</a>
+                <a href="history.html">История</a>
+                <a href="members.html">Участники</a>
+                <a href="swinline.html">Голосование</a>
+                <a href="anketa.html">Анкета</a>
+                <a href="donate.html">Поддержать</a>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/swinline.js"></script>
+</body>
+</html>
