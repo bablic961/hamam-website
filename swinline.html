@@ -34,6 +34,22 @@
                 <span>🗳️ 8 номинаций</span>
                 <span>🔐 Нужна регистрация</span>
                 <span id="voters-count-badge">👥 Проголосовало: 0</span>
+                <span id="storage-mode-badge">⏳ Подключение...</span>
+            </div>
+            <div class="countdown-box" id="countdown-box">
+                <div class="countdown-label" id="countdown-label">До конца голосования:</div>
+                <div class="countdown-timer" id="countdown-timer">--:--:--</div>
+                <div class="countdown-deadline">Окончание: 29.12.2026 в 11:50 МСК</div>
+            </div>
+        </section>
+
+        <!-- Баннер о завершении голосования -->
+        <section id="closed-banner" class="closed-banner hidden">
+            <h3>🏁 Голосование Swinline Klei 2026 завершено!</h3>
+            <p>Приём и изменение голосов закрыты. Ниже показаны итоговые результаты.</p>
+            <div id="owner-export-box" class="owner-export-box hidden">
+                <p>Доступно только для <strong>Losok_Shirokiy</strong>:</p>
+                <button type="button" id="download-txt-btn" class="btn btn-export">📄 Скачать результаты (.txt)</button>
             </div>
         </section>
 
@@ -55,9 +71,8 @@
         <!-- Блок регистрации и входа -->
         <section id="auth-section" class="auth-section">
             <h3>Войдите или зарегистрируйтесь для голосования</h3>
-            <p class="auth-note">
+            <p class="auth-note" id="auth-note">
                 Чтобы проголосовать в премии <strong>Swinline Klei 2026</strong>, нужно создать аккаунт на сайте или войти в уже существующий.
-                Данные аккаунтов и голосов сохраняются локально в этом браузере.
             </p>
 
             <div class="auth-tabs" role="tablist">
@@ -145,6 +160,7 @@
 
             <div class="voting-submit-bar">
                 <button type="button" id="back-to-vote-btn" class="btn">Изменить свой голос</button>
+                <button type="button" id="results-download-txt-btn" class="btn btn-export hidden">📄 Скачать результаты (.txt)</button>
             </div>
         </section>
     </main>

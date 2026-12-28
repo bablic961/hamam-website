@@ -49,6 +49,77 @@
     font-weight: 500;
 }
 
+/* Таймер до конца голосования */
+.countdown-box {
+    margin: 1.5rem auto 0;
+    max-width: 420px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+}
+
+.countdown-box.closed {
+    background: rgba(231, 76, 60, 0.35);
+    border-color: rgba(255, 230, 109, 0.6);
+}
+
+.countdown-label {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.countdown-timer {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #ffe66d;
+    margin: 0.25rem 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.countdown-deadline {
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+/* Баннер завершения */
+.closed-banner {
+    text-align: center;
+    background: linear-gradient(135deg, #2c3e50, #27ae60);
+    color: white;
+}
+
+.closed-banner h3 {
+    color: white;
+    border-bottom-color: rgba(255, 255, 255, 0.5);
+}
+
+.owner-export-box {
+    margin-top: 1.25rem;
+    padding: 1rem;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+}
+
+.owner-export-box p {
+    margin-bottom: 0.5rem;
+}
+
+.btn-export {
+    background: #f39c12;
+    color: #1f2d3d;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-export:hover {
+    background: #e67e22;
+    color: white;
+}
+
 /* Баннер на главной */
 .swinline-banner {
     background: linear-gradient(135deg, #2c3e50, #c0392b);

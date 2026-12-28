@@ -1,6 +1,9 @@
 (function () {
     'use strict';
 
+    const VOTING_DEADLINE_ISO = '2026-12-29T11:50:00+03:00';
+    const REPORT_OWNER_KEY = 'losok_shirokiy';
+
     const STORAGE_KEYS = {
         users: 'hamam_users',
         currentUser: 'hamam_current_user',
@@ -74,15 +77,33 @@
     ];
 
     const state = {
-        showingResults: false
+        mode: 'local', // 'cloud' | 'local'
+        deadlineMs: Date.parse(VOTING_DEADLINE_ISO),
+        clockOffsetMs: 0,
+        closed: false,
+        user: null, // { username, userKey }
+        vote: null, // { choices, updatedAt }
+        totalVoters: 0,
+        results: null, // { totalVoters, nominations: [{ id, counts }] }
+        showingResults: false,
+        timerId: null
     };
 
     const els = {};
 
     document.addEventListener('DOMContentLoaded', init);
 
-    function init() {
+    async function init() {
         els.votersBadge = document.getElementById('voters-count-badge');
+        els.storageBadge = document.getElementById('storage-mode-badge');
+        els.countdownBox = document.getElementById('countdown-box');
+        els.countdownLabel = document.getElementById('countdown-label');
+        els.countdownTimer = document.getElementById('countdown-timer');
+        els.closedBanner = document.getElementById('closed-banner');
+        els.ownerExportBox = document.getElementById('owner-export-box');
+        els.downloadTxtBtn = document.getElementById('download-txt-btn');
+        els.resultsDownloadTxtBtn = document.getElementById('results-download-txt-btn');
+
         els.userPanel = document.getElementById('user-panel');
         els.userInitial = document.getElementById('user-initial');
         els.currentUsername = document.getElementById('current-username');
@@ -91,6 +112,7 @@
         els.logoutBtn = document.getElementById('logout-btn');
 
         els.authSection = document.getElementById('auth-section');
+        els.authNote = document.getElementById('auth-note');
         els.authTabs = document.querySelectorAll('.auth-tab');
         els.authError = document.getElementById('auth-error');
         els.authSuccess = document.getElementById('auth-success');
@@ -112,6 +134,8 @@
 
         bindEvents();
         renderNominations();
+        await loadInitialState();
+        startCountdown();
         refreshUI();
     }
 
@@ -130,15 +154,111 @@
         els.resetBallotBtn.addEventListener('click', handleResetBallot);
 
         els.toggleResultsBtn.addEventListener('click', function () {
+            if (state.closed) return;
             state.showingResults = !state.showingResults;
             refreshUI();
         });
 
         els.backToVoteBtn.addEventListener('click', function () {
+            if (state.closed) return;
             state.showingResults = false;
             refreshUI();
             window.scrollTo({ top: els.votingSection.offsetTop - 90, behavior: 'smooth' });
         });
+
+        els.downloadTxtBtn.addEventListener('click', handleDownloadTxt);
+        els.resultsDownloadTxtBtn.addEventListener('click', handleDownloadTxt);
+    }
+
+    function nowMs() {
+        return Date.now() + state.clockOffsetMs;
+    }
+
+    function updateCountdown() {
+        const diff = state.deadlineMs - nowMs();
+        const wasClosed = state.closed;
+
+        if (diff <= 0) {
+            state.closed = true;
+            els.countdownBox.classList.add('closed');
+            els.countdownLabel.textContent = 'Статус:';
+            els.countdownTimer.textContent = 'ЗАВЕРШЕНО';
+            if (!wasClosed) {
+                state.showingResults = true;
+                if (state.mode === 'cloud') {
+                    loadInitialState().then(refreshUI);
+                } else {
+                    refreshUI();
+                }
+            }
+            return;
+        }
+
+        state.closed = false;
+        els.countdownBox.classList.remove('closed');
+        els.countdownLabel.textContent = 'До конца голосования:';
+
+        const totalSec = Math.floor(diff / 1000);
+        const days = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const minutes = Math.floor((totalSec % 3600) / 60);
+        const seconds = totalSec % 60;
+
+        const hh = String(hours).padStart(2, '0');
+        const mm = String(minutes).padStart(2, '0');
+        const ss = String(seconds).padStart(2, '0');
+        els.countdownTimer.textContent = days > 0 ? days + 'д ' + hh + ':' + mm + ':' + ss : hh + ':' + mm + ':' + ss;
+    }
+
+    function startCountdown() {
+        updateCountdown();
+        if (state.timerId) clearInterval(state.timerId);
+        state.timerId = setInterval(updateCountdown, 1000);
+    }
+
+    async function apiFetch(url, options) {
+        const opts = Object.assign({ credentials: 'same-origin' }, options || {});
+        if (opts.body && typeof opts.body === 'object') {
+            opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+            opts.body = JSON.stringify(opts.body);
+        }
+        const res = await fetch(url, opts);
+        let data = null;
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+            data = await res.json().catch(function () { return {}; });
+        }
+        return { res: res, data: data };
+    }
+
+    async function loadInitialState() {
+        // Проверяем, подключён ли серверный API на Vercel
+        try {
+            const result = await apiFetch('/api/swinline/me');
+            if (result.res.ok && result.data && result.data.mode === 'cloud') {
+                state.mode = 'cloud';
+                state.deadlineMs = result.data.deadlineMs || state.deadlineMs;
+                if (typeof result.data.serverTimeMs === 'number') {
+                    state.clockOffsetMs = result.data.serverTimeMs - Date.now();
+                }
+                state.closed = Boolean(result.data.closed);
+                state.user = result.data.user || null;
+                state.vote = result.data.vote || null;
+                state.totalVoters = result.data.totalVoters || 0;
+                state.results = result.data.results || null;
+                if (state.closed || state.vote) {
+                    state.showingResults = true;
+                }
+                return;
+            }
+        } catch (err) {
+            // API недоступен (например, локальный файл или ещё не подключено хранилище)
+        }
+
+        // Резервный локальный режим
+        state.mode = 'local';
+        state.closed = nowMs() >= state.deadlineMs;
+        syncFromLocalStorage();
     }
 
     function readJSON(key, fallback) {
@@ -154,22 +274,51 @@
         localStorage.setItem(key, JSON.stringify(value));
     }
 
-    function getUsers() {
+    function getLocalUsers() {
         return readJSON(STORAGE_KEYS.users, {});
     }
 
-    function getVotes() {
+    function getLocalVotes() {
         return readJSON(STORAGE_KEYS.votes, {});
     }
 
-    function getCurrentUserKey() {
-        const current = localStorage.getItem(STORAGE_KEYS.currentUser);
-        if (!current) return null;
-        const users = getUsers();
-        return users[current] ? current : null;
+    function buildLocalResults(votesMap) {
+        const entries = Object.values(votesMap);
+        return {
+            totalVoters: entries.length,
+            nominations: NOMINATIONS.map(function (nom) {
+                const counts = {};
+                nom.nominees.forEach(function (n) { counts[n] = 0; });
+                entries.forEach(function (entry) {
+                    const choice = entry.choices && entry.choices[nom.id];
+                    if (choice && Object.prototype.hasOwnProperty.call(counts, choice)) {
+                        counts[choice]++;
+                    }
+                });
+                return { id: nom.id, title: nom.title, description: nom.description, counts: counts };
+            })
+        };
     }
 
-    async function hashPassword(password) {
+    function syncFromLocalStorage() {
+        const users = getLocalUsers();
+        const votes = getLocalVotes();
+        const currentKey = localStorage.getItem(STORAGE_KEYS.currentUser);
+        if (currentKey && users[currentKey]) {
+            state.user = { username: users[currentKey].username, userKey: currentKey };
+            state.vote = votes[currentKey] || null;
+        } else {
+            state.user = null;
+            state.vote = null;
+        }
+        state.results = buildLocalResults(votes);
+        state.totalVoters = state.results.totalVoters;
+        if (state.closed || state.vote) {
+            state.showingResults = true;
+        }
+    }
+
+    async function hashPasswordLocal(password) {
         if (window.crypto && window.crypto.subtle && window.TextEncoder) {
             try {
                 const encoded = new TextEncoder().encode(password);
@@ -178,10 +327,9 @@
                     .map(function (b) { return b.toString(16).padStart(2, '0'); })
                     .join('');
             } catch (err) {
-                // Fallback below
+                // fallback
             }
         }
-        // Fallback hash для открытия через file:// без subtle crypto
         let hash = 5381;
         for (let i = 0; i < password.length; i++) {
             hash = ((hash << 5) + hash) ^ password.charCodeAt(i);
@@ -196,14 +344,8 @@
             btn.classList.toggle('active', isActive);
             btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
         });
-
-        if (tabName === 'register') {
-            els.registerForm.classList.remove('hidden');
-            els.loginForm.classList.add('hidden');
-        } else {
-            els.registerForm.classList.add('hidden');
-            els.loginForm.classList.remove('hidden');
-        }
+        els.registerForm.classList.toggle('hidden', tabName !== 'register');
+        els.loginForm.classList.toggle('hidden', tabName !== 'login');
     }
 
     function showAuthError(msg) {
@@ -236,37 +378,52 @@
             showAuthError('Никнейм должен содержать минимум 2 символа.');
             return;
         }
-
         if (password.length < 4) {
             showAuthError('Пароль должен содержать минимум 4 символа.');
             return;
         }
-
         if (password !== confirmPassword) {
             showAuthError('Пароли не совпадают.');
             return;
         }
 
-        const key = username.toLowerCase();
-        const users = getUsers();
+        if (state.mode === 'cloud') {
+            try {
+                const resObj = await apiFetch('/api/swinline/register', {
+                    method: 'POST',
+                    body: { username: username, email: email, password: password }
+                });
+                if (!resObj.res.ok) {
+                    showAuthError((resObj.data && resObj.data.error) || 'Ошибка регистрации.');
+                    return;
+                }
+                els.registerForm.reset();
+                await loadInitialState();
+                state.showingResults = state.closed;
+                refreshUI();
+            } catch (err) {
+                showAuthError('Не удалось связаться с сервером.');
+            }
+            return;
+        }
 
+        const key = username.toLowerCase();
+        const users = getLocalUsers();
         if (users[key]) {
             showAuthError('Пользователь с таким логином уже зарегистрирован. Перейдите во вкладку «Вход».');
             return;
         }
-
-        const passwordHash = await hashPassword(password);
         users[key] = {
             username: username,
             email: email,
-            passwordHash: passwordHash,
+            passwordHash: await hashPasswordLocal(password),
             createdAt: new Date().toISOString()
         };
-
         writeJSON(STORAGE_KEYS.users, users);
         localStorage.setItem(STORAGE_KEYS.currentUser, key);
         els.registerForm.reset();
-        state.showingResults = false;
+        state.showingResults = state.closed;
+        syncFromLocalStorage();
         refreshUI();
     }
 
@@ -276,31 +433,58 @@
 
         const username = document.getElementById('login-username').value.trim();
         const password = document.getElementById('login-password').value;
-        const key = username.toLowerCase();
-        const users = getUsers();
-        const user = users[key];
 
+        if (state.mode === 'cloud') {
+            try {
+                const resObj = await apiFetch('/api/swinline/login', {
+                    method: 'POST',
+                    body: { username: username, password: password }
+                });
+                if (!resObj.res.ok) {
+                    showAuthError((resObj.data && resObj.data.error) || 'Неверный логин или пароль.');
+                    return;
+                }
+                els.loginForm.reset();
+                await loadInitialState();
+                state.showingResults = state.closed || Boolean(state.vote);
+                refreshUI();
+            } catch (err) {
+                showAuthError('Не удалось связаться с сервером.');
+            }
+            return;
+        }
+
+        const key = username.toLowerCase();
+        const users = getLocalUsers();
+        const user = users[key];
         if (!user) {
             showAuthError('Пользователь не найден. Сначала зарегистрируйтесь.');
             return;
         }
-
-        const passwordHash = await hashPassword(password);
-        if (user.passwordHash !== passwordHash) {
+        if (user.passwordHash !== await hashPasswordLocal(password)) {
             showAuthError('Неверный пароль.');
             return;
         }
-
         localStorage.setItem(STORAGE_KEYS.currentUser, key);
         els.loginForm.reset();
-        const votes = getVotes();
-        state.showingResults = Boolean(votes[key]);
+        syncFromLocalStorage();
+        state.showingResults = state.closed || Boolean(state.vote);
         refreshUI();
     }
 
-    function handleLogout() {
-        localStorage.removeItem(STORAGE_KEYS.currentUser);
-        state.showingResults = false;
+    async function handleLogout() {
+        if (state.mode === 'cloud') {
+            try {
+                await apiFetch('/api/swinline/logout', { method: 'POST' });
+            } catch (err) {
+                // ignore
+            }
+        } else {
+            localStorage.removeItem(STORAGE_KEYS.currentUser);
+        }
+        state.user = null;
+        state.vote = null;
+        state.showingResults = state.closed;
         clearAuthMessages();
         showAuthSuccess('Вы вышли из аккаунта.');
         refreshUI();
@@ -392,16 +576,12 @@
     function updateSelectionVisuals(card, statusEl) {
         const options = card.querySelectorAll('.nominee-option');
         let checkedValue = '';
-
         options.forEach(function (opt) {
             const radio = opt.querySelector('input[type="radio"]');
             const selected = radio.checked;
             opt.classList.toggle('selected', selected);
-            if (selected) {
-                checkedValue = radio.value;
-            }
+            if (selected) checkedValue = radio.value;
         });
-
         card.classList.toggle('answered', Boolean(checkedValue));
         card.classList.remove('missing');
         statusEl.textContent = checkedValue ? 'Выбрано: ' + checkedValue : 'Не выбрано';
@@ -410,57 +590,44 @@
     function updateProgress() {
         let count = 0;
         NOMINATIONS.forEach(function (nom) {
-            if (els.votingForm.querySelector('input[name="' + nom.id + '"]:checked')) {
-                count++;
-            }
+            if (els.votingForm.querySelector('input[name="' + nom.id + '"]:checked')) count++;
         });
-
         const total = NOMINATIONS.length;
         els.progressText.textContent = count + ' из ' + total;
         els.progressFill.style.width = Math.round((count / total) * 100) + '%';
     }
 
-    function restoreBallotForUser(userKey) {
-        const votes = getVotes();
-        const userVote = votes[userKey] ? votes[userKey].choices : {};
-
+    function restoreBallot() {
+        const userVote = (state.vote && state.vote.choices) || {};
         NOMINATIONS.forEach(function (nom) {
             const card = els.nominationsContainer.querySelector('[data-nomination-id="' + nom.id + '"]');
             if (!card) return;
             const statusEl = card.querySelector('.nomination-status');
-            const radios = card.querySelectorAll('input[type="radio"]');
-            const savedChoice = userVote[nom.id] || '';
-
-            radios.forEach(function (radio) {
-                radio.checked = radio.value === savedChoice;
+            card.querySelectorAll('input[type="radio"]').forEach(function (radio) {
+                radio.checked = radio.value === (userVote[nom.id] || '');
             });
-
             updateSelectionVisuals(card, statusEl);
         });
-
         updateProgress();
     }
 
     function handleResetBallot() {
-        const radios = els.votingForm.querySelectorAll('input[type="radio"]');
-        radios.forEach(function (radio) {
-            radio.checked = false;
-        });
-
+        els.votingForm.querySelectorAll('input[type="radio"]').forEach(function (r) { r.checked = false; });
         NOMINATIONS.forEach(function (nom) {
             const card = els.nominationsContainer.querySelector('[data-nomination-id="' + nom.id + '"]');
-            if (!card) return;
-            updateSelectionVisuals(card, card.querySelector('.nomination-status'));
+            if (card) updateSelectionVisuals(card, card.querySelector('.nomination-status'));
         });
-
         els.voteAlert.classList.add('hidden');
         updateProgress();
     }
 
-    function handleVoteSubmit(e) {
+    async function handleVoteSubmit(e) {
         e.preventDefault();
-        const userKey = getCurrentUserKey();
-        if (!userKey) {
+        if (state.closed) {
+            refreshUI();
+            return;
+        }
+        if (!state.user) {
             refreshUI();
             return;
         }
@@ -471,7 +638,6 @@
         NOMINATIONS.forEach(function (nom) {
             const checked = els.votingForm.querySelector('input[name="' + nom.id + '"]:checked');
             const card = els.nominationsContainer.querySelector('[data-nomination-id="' + nom.id + '"]');
-
             if (checked) {
                 choices[nom.id] = checked.value;
                 if (card) card.classList.remove('missing');
@@ -488,39 +654,136 @@
             return;
         }
 
-        const votes = getVotes();
-        votes[userKey] = {
-            choices: choices,
-            updatedAt: new Date().toLocaleString('ru-RU')
-        };
-        writeJSON(STORAGE_KEYS.votes, votes);
+        if (state.mode === 'cloud') {
+            try {
+                const resObj = await apiFetch('/api/swinline/vote', {
+                    method: 'POST',
+                    body: { choices: choices }
+                });
+                if (!resObj.res.ok) {
+                    els.voteAlert.textContent = (resObj.data && resObj.data.error) || 'Ошибка сохранения голоса.';
+                    els.voteAlert.classList.remove('hidden');
+                    return;
+                }
+                state.vote = resObj.data.vote;
+                state.totalVoters = resObj.data.totalVoters;
+                state.results = resObj.data.results;
+            } catch (err) {
+                els.voteAlert.textContent = 'Не удалось отправить голос. Проверьте соединение.';
+                els.voteAlert.classList.remove('hidden');
+                return;
+            }
+        } else {
+            const votes = getLocalVotes();
+            votes[state.user.userKey] = {
+                choices: choices,
+                updatedAt: new Date().toLocaleString('ru-RU')
+            };
+            writeJSON(STORAGE_KEYS.votes, votes);
+            syncFromLocalStorage();
+        }
 
         state.showingResults = true;
         refreshUI();
         window.scrollTo({ top: els.resultsSection.offsetTop - 90, behavior: 'smooth' });
     }
 
-    function renderResults(userKey) {
-        const votes = getVotes();
-        const voteEntries = Object.values(votes);
-        const totalVoters = voteEntries.length;
-        const userChoices = votes[userKey] ? votes[userKey].choices : {};
+    function canCurrentUserDownloadReport() {
+        return Boolean(state.closed && state.user && state.user.userKey === REPORT_OWNER_KEY);
+    }
 
-        els.resultsSubtitle.textContent = totalVoters === 1
-            ? 'Проголосовал 1 аккаунт (данные хранятся локально в этом браузере).'
-            : 'Проголосовало аккаунтов: ' + totalVoters + ' (данные хранятся локально в этом браузере).';
-
-        els.resultsContainer.innerHTML = '';
+    function buildLocalTxtReport() {
+        const votesMap = getLocalVotes();
+        const usersMap = getLocalUsers();
+        const entries = Object.entries(votesMap);
+        const totalVoters = entries.length;
+        const lines = [
+            '====================================================',
+            '  РЕЗУЛЬТАТЫ ГОЛОСОВАНИЯ SWINLINE KLEI 2026',
+            '  Сообщество «Хамам»',
+            '====================================================',
+            'Дедлайн голосования: ' + VOTING_DEADLINE_ISO,
+            'Дата выгрузки: ' + new Date().toLocaleString('ru-RU'),
+            'Всего проголосовало: ' + totalVoters,
+            ''
+        ];
 
         NOMINATIONS.forEach(function (nom, idx) {
             const counts = {};
             nom.nominees.forEach(function (n) { counts[n] = 0; });
+            entries.forEach(function (pair) {
+                const choice = pair[1].choices && pair[1].choices[nom.id];
+                if (choice && Object.prototype.hasOwnProperty.call(counts, choice)) counts[choice]++;
+            });
+            const sorted = nom.nominees.slice().sort(function (a, b) { return counts[b] - counts[a]; });
+            const maxVotes = sorted.length ? counts[sorted[0]] : 0;
 
-            voteEntries.forEach(function (entry) {
-                const choice = entry.choices && entry.choices[nom.id];
-                if (choice && Object.prototype.hasOwnProperty.call(counts, choice)) {
-                    counts[choice]++;
-                }
+            lines.push((idx + 1) + '. ' + nom.title);
+            if (nom.description) lines.push('   (' + nom.description + ')');
+            sorted.forEach(function (nominee) {
+                const count = counts[nominee];
+                const pct = totalVoters > 0 ? Math.round((count / totalVoters) * 100) : 0;
+                const mark = maxVotes > 0 && count === maxVotes ? ' [ЛИДЕР]' : '';
+                lines.push('   - ' + nominee + ': ' + count + ' (' + pct + '%)' + mark);
+            });
+            lines.push('');
+        });
+
+        lines.push('----------------------------------------------------');
+        lines.push('ПОДРОБНО ПО ПРОГОЛОСОВАВШИМ:');
+        lines.push('----------------------------------------------------');
+        if (entries.length === 0) {
+            lines.push('Никто ещё не проголосовал.');
+        } else {
+            entries.forEach(function (pair) {
+                const userName = (usersMap[pair[0]] && usersMap[pair[0]].username) || pair[0];
+                lines.push('Участник: ' + userName + ' (' + (pair[1].updatedAt || '') + ')');
+                NOMINATIONS.forEach(function (nom) {
+                    const choice = (pair[1].choices && pair[1].choices[nom.id]) || '—';
+                    lines.push('   • ' + nom.title + ': ' + choice);
+                });
+                lines.push('');
+            });
+        }
+        return lines.join('\r\n');
+    }
+
+    function handleDownloadTxt() {
+        if (!canCurrentUserDownloadReport()) return;
+
+        if (state.mode === 'cloud') {
+            window.location.href = '/api/swinline/export';
+            return;
+        }
+
+        const txt = buildLocalTxtReport();
+        const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'swinline-klei-2026-results.txt';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function renderResults() {
+        const results = state.results || { totalVoters: 0, nominations: [] };
+        const totalVoters = results.totalVoters || 0;
+        const userChoices = (state.vote && state.vote.choices) || {};
+        const modeText = state.mode === 'cloud'
+            ? 'Общие итоги со всех устройств.'
+            : 'Локальные итоги этого браузера (для общего голосования подключите Redis/KV в Vercel).';
+
+        els.resultsSubtitle.textContent = 'Проголосовало аккаунтов: ' + totalVoters + '. ' + modeText;
+        els.resultsContainer.innerHTML = '';
+
+        NOMINATIONS.forEach(function (nom, idx) {
+            const nomResult = (results.nominations || []).find(function (r) { return r.id === nom.id; });
+            const counts = {};
+            nom.nominees.forEach(function (n) {
+                counts[n] = (nomResult && nomResult.counts && nomResult.counts[n]) || 0;
             });
 
             const maxVotes = Math.max.apply(null, Object.values(counts).concat([0]));
@@ -587,47 +850,61 @@
     }
 
     function refreshUI() {
-        const users = getUsers();
-        const votes = getVotes();
-        const totalVoters = Object.keys(votes).length;
-        els.votersBadge.textContent = '👥 Проголосовало: ' + totalVoters;
+        els.votersBadge.textContent = '👥 Проголосовало: ' + state.totalVoters;
+        els.storageBadge.textContent = state.mode === 'cloud'
+            ? '☁️ Общее голосование'
+            : '💾 Локальный режим';
 
-        const userKey = getCurrentUserKey();
+        els.authNote.innerHTML = state.mode === 'cloud'
+            ? 'Чтобы проголосовать в премии <strong>Swinline Klei 2026</strong>, создайте аккаунт или войдите. Голоса сохраняются на сервере и общие для всех устройств.'
+            : 'Чтобы проголосовать в премии <strong>Swinline Klei 2026</strong>, создайте аккаунт или войдите. Сейчас активен локальный режим: для общего голосования подключите Redis/KV в Vercel Storage.';
 
-        if (!userKey) {
+        const showExport = canCurrentUserDownloadReport();
+        els.closedBanner.classList.toggle('hidden', !state.closed);
+        els.ownerExportBox.classList.toggle('hidden', !showExport);
+        els.resultsDownloadTxtBtn.classList.toggle('hidden', !showExport);
+
+        if (!state.user) {
             els.userPanel.classList.add('hidden');
             els.votingSection.classList.add('hidden');
-            els.resultsSection.classList.add('hidden');
             els.authSection.classList.remove('hidden');
+            if (state.closed && state.results) {
+                els.resultsSection.classList.remove('hidden');
+                els.backToVoteBtn.classList.add('hidden');
+                renderResults();
+            } else {
+                els.resultsSection.classList.add('hidden');
+            }
             return;
         }
 
-        const user = users[userKey];
-        const userVote = votes[userKey];
-
         els.authSection.classList.add('hidden');
         els.userPanel.classList.remove('hidden');
-        els.currentUsername.textContent = user.username;
-        els.userInitial.textContent = user.username.charAt(0).toUpperCase();
+        els.currentUsername.textContent = state.user.username;
+        els.userInitial.textContent = state.user.username.charAt(0).toUpperCase();
 
-        if (userVote) {
-            els.userVoteStatus.textContent = 'Голос учтён (' + userVote.updatedAt + ')';
+        if (state.vote) {
+            els.userVoteStatus.textContent = 'Голос учтён (' + state.vote.updatedAt + ')';
             els.userVoteStatus.classList.add('voted');
         } else {
-            els.userVoteStatus.textContent = 'Вы ещё не отправили свой голос';
+            els.userVoteStatus.textContent = state.closed
+                ? 'Голосование завершено (вы не голосовали)'
+                : 'Вы ещё не отправили свой голос';
             els.userVoteStatus.classList.remove('voted');
         }
 
+        els.toggleResultsBtn.classList.toggle('hidden', state.closed);
+        els.backToVoteBtn.classList.toggle('hidden', state.closed);
         els.toggleResultsBtn.textContent = state.showingResults ? 'К бюллетеню' : 'Результаты';
 
-        if (state.showingResults) {
+        if (state.closed || state.showingResults) {
             els.votingSection.classList.add('hidden');
             els.resultsSection.classList.remove('hidden');
-            renderResults(userKey);
+            renderResults();
         } else {
             els.resultsSection.classList.add('hidden');
             els.votingSection.classList.remove('hidden');
-            restoreBallotForUser(userKey);
+            restoreBallot();
         }
     }
 })();
