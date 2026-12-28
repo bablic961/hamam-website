@@ -86,7 +86,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <p><strong>Главный навык:</strong> ${escapeHtml(data.skill)}</p>
             <p><strong>Почему хотите в "Хамам":</strong> ${escapeHtml(data.why)}</p>
             ${data.experience ? `<p><strong>Опыт игры в команде:</strong> ${escapeHtml(data.experience)} лет</p>` : ''}
-            <p style="margin-top: 1rem; color: #7f8c8d; font-size: 0.9rem;">
+            <p style="margin-top: 1rem; color: var(--text-muted); font-size: 0.9rem;">
                 <em>Анкета сохранена: ${data.timestamp}</em>
             </p>
         `;
